@@ -13,7 +13,7 @@ export class Net {
   connect(name) {
     this.name = name;
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const url = proto + '//' + location.host + '/ws';
+    const url = 'wss://dabiracraft.gtchitn.workers.dev/ws';
     this.ws = new WebSocket(url);
 
     this.ws.onopen = () => {

@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DabiraCraft</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%235f9c40'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --gui: #c6c6c6; --gui-dark: #8b8b8b; --gui-line: #373737;
+    --slot: #8b8b8b; --slot-hi: #ffffff; --slot-lo: #373737;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d12; }
+  body { font-family: "Minecraft", "Lucida Console", "Courier New", monospace; color: #fff;
+         -webkit-font-smoothing: none; image-rendering: pixelated; }
+  canvas { image-rendering: pixelated; }
+  #game { display: block; width: 100vw; height: 100vh; }
+  .ui { position: fixed; pointer-events: none; user-select: none; }
+  .shadow { text-shadow: 2px 2px 0 #3f3f3f; }
+
+  /* ---------- join screen ---------- */
+  #join { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          z-index: 50; gap: 16px; background: #000; background-size: 64px 64px; image-rendering: pixelated; }
+  #join .veil { position: absolute; inset: 0; background: rgba(10, 14, 20, .58); }
+  #join > * { position: relative; z-index: 1; }
+  #join h1 { font-size: clamp(38px, 7vw, 78px); letter-spacing: 2px; margin: 0; color: #d8d8d8;
+             text-shadow: 4px 4px 0 #3f3f3f, 8px 8px 0 rgba(0,0,0,.35); }
+  #join h1 b { color: #7ee36b; }
+  #join p { margin: 0; color: #d0d0d0; font-size: 13px; max-width: 560px; text-align: center; line-height: 1.7; text-shadow: 2px 2px 0 #1d1d1d; }
+  #join .row { display: flex; gap: 8px; margin-top: 6px; }
+  #nameInput, #seedInput { background: #000; border: 2px solid #a0a0a0; color: #fff; padding: 10px 12px; font: inherit;
+               font-size: 15px; outline: none; width: 240px; box-shadow: inset 2px 2px 0 #2a2a2a; }
+  #nameInput:focus { border-color: #fff; }
+  .mcbtn { background: #727272; border: 2px solid #000; color: #e6e6e6; font: inherit; font-size: 15px; padding: 10px 22px;
+           cursor: pointer; text-shadow: 2px 2px 0 #3f3f3f;
+           background-image: linear-gradient(#8a8a8a, #6a6a6a 45%, #5a5a5a 55%, #6e6e6e); }
+  .mcbtn:hover { background-image: linear-gradient(#9a9a9a, #7a7a7a 45%, #6a6a6a 55%, #7e7e7e); color: #fff; }
+  .mcbtn:active { transform: translate(1px, 1px); }
+  #joinStatus { font-size: 12px; color: #f0c674; min-height: 16px; text-shadow: 2px 2px 0 #000; }
+  #join .keys { font-size: 11.5px; color: #b8b8b8; line-height: 1.8; text-shadow: 1px 1px 0 #000; text-align: center; }
+
+  /* ---------- HUD ---------- */
+  #crosshair { left: 50%; top: 50%; width: 20px; height: 20px; transform: translate(-50%, -50%); z-index: 5;
+               mix-blend-mode: difference; }
+  #crosshair:before, #crosshair:after { content: ""; position: absolute; background: #fff; }
+  #crosshair.hot:before, #crosshair.hot:after { background: #ff5b4a; }
+  #crosshair:before { left: 9px; top: 0; width: 2px; height: 20px; }
+  #crosshair:after { top: 9px; left: 0; height: 2px; width: 20px; }
+
+  #breakbar { left: 50%; top: calc(50% + 26px); width: 64px; height: 6px; transform: translateX(-50%);
+              background: #0008; z-index: 5; display: none; border: 1px solid #0006; }
+  #breakbar i { display: block; height: 100%; width: 0; background: #9fe06a; }
+
+  #stats { left: 50%; bottom: 68px; transform: translateX(-50%); width: 360px; height: 40px; z-index: 6; }
+  #hotbar { left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; gap: 0; z-index: 6; }
+  .slot { width: 50px; height: 50px; background: rgba(20,20,20,.55); border: 2px solid #111;
+          position: relative; display: flex; align-items: center; justify-content: center;
+          box-shadow: inset 1px 1px 0 rgba(255,255,255,.18), inset -1px -1px 0 rgba(0,0,0,.45); }
+  .slot.sel { border: 3px solid #fff; box-shadow: 0 0 0 1px #000, inset 2px 2px 0 rgba(255,255,255,.25); }
+  .slot canvas { width: 38px; height: 38px; pointer-events: none; }
+  .slot .count { position: absolute; right: 2px; bottom: 0; font-size: 13px; color: #fff; text-shadow: 2px 2px 0 #3f3f3f; }
+  .slot .num { position: absolute; left: 3px; top: 0; font-size: 9px; color: #ffffff77; }
+
+  #itemName { left: 50%; bottom: 66px; transform: translateX(-50%); font-size: 14px; z-index: 6; opacity: 0;
+              transition: opacity .4s; text-shadow: 2px 2px 0 #3f3f3f; }
+  #feed { left: 8px; top: 8px; width: 420px; max-height: 46vh; overflow: hidden; font-size: 13px; line-height: 1.5;
+          z-index: 6; text-shadow: 2px 2px 0 #000; }
+  #feed div { margin-bottom: 1px; }
+  #feed .chat { color: #fff; }
+  #feed .sys { color: #ffe27a; }
+  #feed .warn { color: #ff9d7a; }
+  #feed .death { color: #ff6b6b; }
+  #players { right: 8px; top: 8px; text-align: right; font-size: 12px; z-index: 6; text-shadow: 2px 2px 0 #000; }
+  #roster { position: fixed; left: 50%; top: 60px; transform: translateX(-50%); min-width: 320px; max-width: 70vw; max-height: 70vh; overflow: auto; display: none; background: #1d1d1df2; border: 2px solid #555; padding: 10px 12px; z-index: 40; font-size: 13px; }
+  #roster.open { display: block; }
+  #roster h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: 1px; color: #ddd; font-weight: 500; }
+  #roster .row { display: flex; justify-content: space-between; gap: 18px; padding: 3px 0; border-top: 1px solid #333; }
+  #roster .row.self { color: #9fe06a; }
+  #roster .meta { color: #9a9a9a; }
+  #players b { color: #9fe06a; }
+  #netstatus { right: 8px; bottom: 8px; font-size: 11px; color: #9aa7b4; z-index: 6; text-shadow: 1px 1px 0 #000; }
+  #dim { left: 50%; top: 10px; transform: translateX(-50%); font-size: 12px; letter-spacing: 3px; font-weight: 700;
+         color: #cfd8e0; z-index: 6; text-shadow: 2px 2px 0 #000; display: none; }
+  #boss { display: none; left: 50%; top: 34px; transform: translateX(-50%); width: min(520px, 70vw); z-index: 6; text-align: center; }
+  #boss.on { display: block; }
+  #bossName { font-size: 13px; color: #ffb8f0; text-shadow: 2px 2px 0 #000; letter-spacing: 1px; }
+  #bossBar { margin-top: 4px; height: 10px; background: #1a0a1a; border: 2px solid #000;
+             box-shadow: inset 2px 2px 0 #ffffff22; }
+  #bossFill { display: block; height: 100%; width: 100%; background: linear-gradient(#ff7ae0, #a83aa0); transition: width .25s; }
+  #hint { left: 50%; bottom: 112px; transform: translateX(-50%); font-size: 12px; color: #e6e6e6; z-index: 6;
+          background: rgba(0,0,0,.45); padding: 3px 10px; transition: opacity .6s; text-shadow: 2px 2px 0 #000; }
+  #chatTip { right: 8px; bottom: 26px; font-size: 11px; color: #cfd8e0; z-index: 6; text-shadow: 1px 1px 0 #000; }
+
+  #hurt { position: fixed; inset: 0; background: radial-gradient(circle at 50% 50%, rgba(190,20,20,0) 30%, rgba(190,20,20,.62) 100%);
+          opacity: 0; pointer-events: none; z-index: 7; transition: opacity .3s; }
+  #water { position: fixed; inset: 0; background: rgba(40,90,200,.34); opacity: 0; pointer-events: none; z-index: 7; transition: opacity .2s; }
+  #night { position: fixed; inset: 0; background: #05060f; opacity: 0; pointer-events: none; z-index: 4; transition: opacity .8s; }
+
+  /* ---------- GUI panels ---------- */
+  #inv, #creative, #chest, #trade { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 20;
+         background: rgba(0,0,0,.45); pointer-events: auto; padding: 12px; }
+  #inv.open, #creative.open, #chest.open, #trade.open { display: flex; }
+  .panel { background: var(--gui); border: 3px solid #000; color: #3f3f3f; padding: 12px 14px;
+           box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #555, 0 18px 50px #000a;
+           max-width: 96vw; max-height: 92vh; }
+  .panel h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: 1px; color: #3f3f3f; font-weight: 700; text-shadow: none; }
+  .grid { display: grid; gap: 2px; }
+  .grid9 { grid-template-columns: repeat(9, 44px); }
+  .grid3 { grid-template-columns: repeat(3, 44px); }
+  .gslot { width: 44px; height: 44px; background: var(--slot); border: 1px solid #373737;
+           box-shadow: inset 2px 2px 0 #373737, inset -2px -2px 0 #fff; position: relative;
+           display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .gslot:hover { background: #a8a8a8; }
+  .gslot canvas { width: 34px; height: 34px; pointer-events: none; }
+  .gslot .count { position: absolute; right: 2px; bottom: 0; font-size: 12px; color: #fff; text-shadow: 2px 2px 0 #3f3f3f; pointer-events: none; }
+  .gslot.out { background: #8b8b8b; }
+
+  .invtop { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 10px; }
+  .armorcol { display: flex; flex-direction: column; gap: 2px; }
+  .preview { width: 100px; height: 148px; background: #8b8b8b; border: 1px solid #373737;
+             box-shadow: inset 2px 2px 0 #373737, inset -2px -2px 0 #fff; display: flex; align-items: center; justify-content: center; }
+  .craftwrap { display: flex; align-items: center; gap: 12px; }
+  .arrow { font-size: 22px; color: #5a5a5a; }
+  .armor { background-image: none; }
+  #craftGrid { grid-template-columns: repeat(2, 44px); }
+  .chint { margin: 8px 0 0; font-size: 11px; color: #5a5a5a; }
+
+  #creativeGrid { max-height: 60vh; overflow-y: auto; padding-right: 6px; display: grid; gap: 2px;
+                  grid-template-columns: repeat(10, 44px); background: #b0b0b0; padding: 6px; }
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
+  .tab { font: inherit; font-size: 11px; background: #9a9a9a; border: 2px solid #373737; padding: 5px 8px; cursor: pointer; color: #2f2f2f;
+         box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #6a6a6a; }
+  .tab.on { background: #c6c6c6; border-color: #000; color: #000; }
+  #search { width: 100%; font: inherit; font-size: 13px; padding: 7px 9px; background: #000; color: #fff;
+            border: 2px solid #a0a0a0; outline: none; margin-bottom: 8px; }
+  #creativeHint { font-size: 11px; color: #5a5a5a; margin-top: 6px; }
+
+  #chestGrid { grid-template-columns: repeat(9, 44px); }
+  #tradeList { display: flex; flex-direction: column; gap: 4px; min-width: 360px; }
+  .tradeRow { display: flex; align-items: center; gap: 10px; padding: 5px 8px; background: #8b8b8b; border: 1px solid #373737;
+              box-shadow: inset 2px 2px 0 #373737, inset -2px -2px 0 #fff; cursor: pointer; }
+  .tradeRow:hover { background: #a6a6a6; }
+  .tradeRow.disabled { opacity: .45; cursor: default; }
+  .tradeRow .arrow { font-size: 20px; color: #3f3f3f; }
+  .tradeRow .gslot { width: 40px; height: 40px; }
+  .tradeRow .gslot canvas { width: 32px; height: 32px; }
+  .tradeHead { display: flex; justify-content: space-between; font-size: 11px; color: #3f3f3f; margin-bottom: 4px; }
+  #tradeHint { margin-top: 8px; font-size: 11px; color: #5a5a5a; }
+  #chestInvGrid { grid-template-columns: repeat(9, 44px); margin-top: 6px; }
+
+  #held { position: fixed; width: 40px; height: 40px; pointer-events: none; z-index: 30; display: none; }
+  #tip { position: fixed; pointer-events: none; z-index: 40; background: #100010ee; border: 2px solid #2a0a4a;
+         padding: 4px 8px; font-size: 12px; display: none; white-space: nowrap; color: #fff;
+         text-shadow: 2px 2px 0 #3f3f3f; }
+
+  #death { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 60;
+           background: radial-gradient(circle at 50% 45%, rgba(122,12,12,.5) 0%, rgba(60,4,4,.9) 70%, rgba(20,0,0,.97) 100%); }
+  #death.open { display: flex; }
+  .deathbox { text-align: center; }
+  .deathbox h2 { font-size: 52px; letter-spacing: 6px; margin: 0 0 10px; color: #fff; text-shadow: 4px 4px 0 #3f0000; }
+  #deathCause { color: #ffd9d3; font-size: 14px; margin: 0 0 22px; }
+  #respawnBtn { font: inherit; font-size: 15px; padding: 11px 52px; }
+  .deathHint { color: #d9b3ae; font-size: 11px; margin-top: 12px; }
+
+  #chatbox { left: 8px; bottom: 64px; width: 460px; z-index: 8; display: none; }
+  #chatbox input { width: 100%; background: rgba(0,0,0,.75); border: 2px solid #a0a0a0; color: #fff; font: inherit;
+                   font-size: 13px; padding: 8px 10px; outline: none; }
+
+  #toast { right: 12px; top: 90px; width: 240px; background: #212121ee; border: 2px solid #000; padding: 10px 12px;
+           display: none; z-index: 9; box-shadow: inset 2px 2px 0 #3a3a3a; }
+  #toast b { color: #ffe27a; display: block; font-size: 13px; margin-bottom: 2px; }
+  #toast span { font-size: 11.5px; color: #d0d0d0; }
+  #toast.show { display: block; animation: toastIn .25s ease-out; }
+  @keyframes toastIn { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  #errbox { position: fixed; left: 10px; bottom: 10px; right: 10px; z-index: 99; display: none; background: #3a0d0dee;
+            border: 1px solid #a33; color: #ffd7d7; font-size: 12px; padding: 8px 10px; white-space: pre-wrap; }
+
+  @media (max-width: 720px) {
+    #feed { width: 58vw; } .slot { width: 42px; height: 42px; } #stats { width: 300px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="night"></div>
+<div id="water"></div>
+<div id="hurt"></div>
+
+<div id="crosshair" class="ui"></div>
+<div id="breakbar" class="ui"><i></i></div>
+<canvas id="stats" class="ui" width="360" height="40"></canvas>
+<div id="itemName" class="ui shadow"></div>
+<div id="hotbar" class="ui"></div>
+<div id="feed" class="ui"></div>
+<div id="players" class="ui"></div>
+<div id="roster"></div>
+<div id="chatTip" class="ui">T — chat · / — command</div>
+<div id="netstatus" class="ui">connecting…</div>
+<div id="dim" class="ui"></div>
+<div id="boss" class="ui"><span id="bossName">Ender Dragon</span><div id="bossBar"><i id="bossFill"></i></div></div>
+<div id="hint" class="ui"></div>
+
+<div id="toast"><b id="toastTitle"></b><span id="toastText"></span></div>
+
+<div id="death">
+  <div class="deathbox">
+    <h2>YOU DIED</h2>
+    <p id="deathCause">You died.</p>
+    <button id="respawnBtn" class="mcbtn">Respawn</button>
+    <p class="deathHint">or press Space</p>
+  </div>
+</div>
+
+<div id="chatbox"><input id="chatInput" maxlength="160" placeholder="Say something, Enter to send" autocomplete="off" /></div>
+
+<div id="inv">
+  <div class="panel">
+    <div class="invtop">
+      <div>
+        <h3>ARMOR</h3>
+        <div class="armorcol" id="armorGrid"></div>
+      </div>
+      <div>
+        <h3>CRAFTING</h3>
+        <div class="craftwrap">
+          <div id="craftGrid" class="grid"></div>
+          <div class="arrow">➜</div>
+          <div id="craftOut" class="gslot out"></div>
+        </div>
+        <h3 style="margin-top:12px">INVENTORY</h3>
+        <div id="invGrid" class="grid grid9"></div>
+        <div id="invHotbar" class="grid grid9" style="margin-top:6px"></div>
+        <p class="chint">Left click: whole stack · Right click: one · Shift click: move · Drag armor onto the slots</p>
+      </div>
+      <div class="preview"><canvas id="preview" width="96" height="144"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div id="creative">
+  <div class="panel">
+    <h3>CREATIVE INVENTORY</h3>
+    <div class="tabs" id="tabs"></div>
+    <input id="search" placeholder="Search all items…" autocomplete="off" />
+    <div id="creativeGrid"></div>
+    <div id="creativeHint">Click to grab a stack · click a slot to place it · Q drops it · E closes</div>
+  </div>
+</div>
+
+<div id="trade">
+  <div class="panel">
+    <h3 id="tradeTitle">VILLAGER TRADES</h3>
+    <div class="tradeHead"><span>You give</span><span>You get</span></div>
+    <div id="tradeList"></div>
+    <p id="tradeHint">Click a trade to make it · E or Esc closes</p>
+  </div>
+</div>
+
+<div id="chest">
+  <div class="panel">
+    <h3>CHEST</h3>
+    <div id="chestGrid" class="grid grid9"></div>
+    <h3 style="margin-top:12px">INVENTORY</h3>
+    <div id="chestInvGrid" class="grid grid9"></div>
+  </div>
+</div>
+
+<canvas id="held"></canvas>
+<div id="tip"></div>
+
+<div id="errbox"></div>
+
+<div id="join">
+  <div class="veil"></div>
+  <h1>DABIRA<b>CRAFT</b></h1>
+  <p>An infinite block world with villages, dungeons, the Nether, survival and creative mode.
+     Everyone who opens the link shares the same world.</p>
+  <div class="row">
+    <input id="nameInput" maxlength="16" placeholder="Your name" autocomplete="off" />
+    <button id="playBtn" class="mcbtn">Play</button>
+  </div>
+  <div id="joinStatus"></div>
+  <p class="keys">WASD move · Space jump · Shift sprint · Mouse look · Left click break/attack · Right click place/use<br />
+    1–9 hotbar · E inventory · T chat · F fly (creative) · Esc release mouse</p>
+</div>
+
+<script>
+  (function () {
+    const box = () => document.getElementById('errbox');
+    function show(msg) {
+      const el = box();
+      if (!el) return;
+      el.style.display = 'block';
+      el.textContent = String(msg).slice(0, 800);
+    }
+    window.addEventListener('error', (e) => show((e.message || 'error') + ' @ ' + (e.filename || '') + ':' + (e.lineno || '')));
+    window.addEventListener('unhandledrejection', (e) => show('promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+  })();
+</script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js"
+  }
+}
+</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
