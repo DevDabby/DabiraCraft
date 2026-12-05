@@ -1,0 +1,17 @@
+DABIRACRAFT - WINDOWS DEPLOYMENT
+
+1. Extract the complete cloudflare-dabiracraft folder.
+2. Open that folder in File Explorer.
+3. Click the address bar, type cmd, and press Enter.
+4. Run: npm install
+5. Run: npx wrangler login
+6. Approve the browser login.
+7. Run: npx wrangler deploy
+
+Do not paste your Cloudflare API token into chat. Wrangler browser login is used instead.
+
+Your address will look like:
+https://dabiracraft.gtchitn.workers.dev
+
+After deployment, test:
+https://dabiracraft.gtchitn.workers.dev/health
